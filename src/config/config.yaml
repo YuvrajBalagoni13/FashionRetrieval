@@ -1,0 +1,11 @@
+db_path: data/vector_db_crop_fix_clip
+data_path: data/test
+data_size: 
+embedding_model_name: hf-hub:Marqo/marqo-fashionCLIP
+detector_model_name: yolov8n.pt
+fix_image_ratio: true
+detector_conf_threshold: 0.5
+retrieval_type: fused
+ranking_type: rrf
+global_coeff: 0.5
+attribute_coeff: 0.5
