@@ -40,7 +40,8 @@ class ChromaDBStore:
     
     def retrieve_data(
             self, 
-            query_embedding: np.ndarray, 
+            global_query_embedding: np.ndarray, 
+            attribute_query_embedding: np.ndarray,
             top_k: int = 5,
             retrieval_type: str = 'fused',
             ranking_type: Optional[str] = "rrf",
@@ -50,8 +51,8 @@ class ChromaDBStore:
 
         if retrieval_type == 'global':
             raw_global_results = self.global_collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k * 10,
+                query_embeddings=[global_query_embedding],
+                n_results=top_k,
                 include=['metadatas', 'distances']
             )
             return self.retrieval(
@@ -60,8 +61,8 @@ class ChromaDBStore:
             )
         elif retrieval_type == 'attribute':
             raw_attribute_results = self.attribute_collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k * 10,
+                query_embeddings=[attribute_query_embedding],
+                n_results=top_k,
                 include=['metadatas', 'distances']
             )
             return self.retrieval(
@@ -70,12 +71,12 @@ class ChromaDBStore:
             )
         elif retrieval_type == 'fused':
             raw_global_results = self.global_collection.query(
-                query_embeddings=[query_embedding],
+                query_embeddings=[global_query_embedding],
                 n_results=top_k * 10,
                 include=['metadatas', 'distances']
             )
             raw_attribute_results = self.attribute_collection.query(
-                query_embeddings=[query_embedding],
+                query_embeddings=[attribute_query_embedding],
                 n_results=top_k * 10,
                 include=['metadatas', 'distances']
             )

@@ -2,6 +2,7 @@ from collections import defaultdict
 from tqdm import tqdm
 import json
 import yaml
+import argparse
 
 from ..search_engine import SearchEngine
 from ..config.configs import Config
@@ -19,7 +20,6 @@ def evaluate(config, eval_data, k_values=(1, 5, 10)):
             if img_id in ranked_ids:
                 rank = ranked_ids.index(img_id) + 1
                 mrr_scores[style].append(1.0 / rank)
-                # matched = ranked_results[rank - 1]
             else:
                 mrr_scores[style].append(0.0)
 
@@ -44,9 +44,30 @@ def evaluate(config, eval_data, k_values=(1, 5, 10)):
     return summary
 
 if __name__ == "__main__":
-    with open("src/config/config.yaml", "r") as f:
+    parser = argparse.ArgumentParser(description="Run full evaluation across all retrieval/ranking methods")
+    parser.add_argument(
+        "--config",
+        type=str,
+        default="src/config/config.yaml",
+        help="Path to config YAML file",
+    )
+    parser.add_argument(
+        "--eval_data",
+        type=str,
+        default="json/save_metric_data_01.json",
+        help="Path to eval captions JSON file",
+    )
+    parser.add_argument(
+        "--output",
+        type=str,
+        default="json/final_report_10.json",
+        help="Path to write the final report JSON",
+    )
+    args = parser.parse_args()
+
+    with open(args.config, "r") as f:
         config_yaml = yaml.safe_load(f)
-    with open("json/save_metric_data_01.json", "r") as f:
+    with open(args.eval_data, "r") as f:
         eval_data = json.load(f)
 
     config = Config(**config_yaml)
@@ -67,7 +88,7 @@ if __name__ == "__main__":
             print(retrieval_methods)
             summary = evaluate(config, eval_data)
             results[retrieval_methods] = summary
-    
+
     results['metadata'] = config_yaml
-    with open("json/final_report_07.json", "w") as f:
+    with open(args.output, "w") as f:
         json.dump(results, f, indent=4)

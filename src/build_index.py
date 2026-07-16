@@ -3,9 +3,10 @@ from PIL import Image
 from tqdm import tqdm
 import argparse
 import yaml
+import json
 
 from .models.detector import Detector
-from .models.embedding_model import OpenClipEmbedder
+from .models.embedding_model import get_embedder
 from .vector_db import ChromaDBStore
 from .config.configs import Config
 
@@ -13,9 +14,19 @@ class BuildIndex:
     def __init__(self, config: Config) -> None:
         self.config = config
         self.vector_db = ChromaDBStore(db_path=config.db_path)
-        self.embedder = OpenClipEmbedder(model_name=config.embedding_model_name)
+
+        print(f"shared embedder - {config.use_shared_embedder}")
+        self.globa_embedder = get_embedder(
+            embedder_type=config.global_embedder_type, 
+            model_name=config.global_embedding_model_name
+        )
+        self.attribute_embedder = self.globa_embedder if config.use_shared_embedder else get_embedder(
+            embedder_type=config.attribute_embedder_type,
+            model_name=config.attribute_embedding_model_name
+        )
+
         self.detector = Detector(model_name=config.detector_model_name, confidence_threshold=config.detector_conf_threshold)
-        
+
     def build(self) -> None:
         img_list = list(Path(self.config.data_path).rglob("*.jpg"))
 
@@ -30,8 +41,8 @@ class BuildIndex:
                 image = Image.open(img).convert('RGB')
                 cropped_image = self.detector.extract_crops(image, fix_image_ratio=config.fix_image_ratio)
 
-                global_embedding = self.embedder.encode_image(image)
-                attribute_embedding = self.embedder.encode_image(cropped_image)
+                global_embedding = self.globa_embedder.encode_image(image)
+                attribute_embedding = self.attribute_embedder.encode_image(cropped_image)
 
                 self.vector_db.upsert_data(
                     image_id=img_id,

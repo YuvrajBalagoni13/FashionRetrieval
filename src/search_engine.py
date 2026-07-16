@@ -2,7 +2,7 @@ from typing import List
 import argparse
 import yaml
 
-from .models.embedding_model import OpenClipEmbedder
+from .models.embedding_model import get_embedder
 from .models.detector import Detector
 from .vector_db import ChromaDBStore
 from .config.configs import Config
@@ -11,13 +11,23 @@ class SearchEngine:
     def __init__(self, config: Config):
         self.config = config
         self.vector_db = ChromaDBStore(db_path=config.db_path)
-        self.embedder = OpenClipEmbedder(model_name=config.embedding_model_name)
-        self.detector = Detector(model_name=config.detector_model_name, confidence_threshold=config.detector_conf_threshold)
+
+        print(f"shared embedders - {config.use_shared_embedder}")
+        self.global_embedder = get_embedder(
+            embedder_type=config.global_embedder_type, 
+            model_name=config.global_embedding_model_name
+        )
+        self.attribute_embedder = self.global_embedder if config.use_shared_embedder else get_embedder(
+            embedder_type=config.attribute_embedder_type,
+            model_name=config.attribute_embedding_model_name
+        )
 
     def search(self, query: str, top_k: int) -> List[str]:
-        query_embedding = self.embedder.encode_text(query)
+        global_query_embedding = self.global_embedder.encode_text(query)
+        attribute_query_embedding = self.attribute_embedder.encode_text(query)
         results = self.vector_db.retrieve_data(
-            query_embedding=query_embedding,
+            global_query_embedding=global_query_embedding,
+            attribute_query_embedding=attribute_query_embedding,
             top_k=top_k,
             retrieval_type=self.config.retrieval_type,
             ranking_type=self.config.ranking_type,

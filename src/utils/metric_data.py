@@ -9,21 +9,22 @@ from PIL import Image
 from tqdm import tqdm
 from typing import Dict
 
-class APIVLMCaptioner:
+class VLMCaptioner:
     def __init__(self, endpoint: str = "https://api.groq.com/openai/v1/chat/completions", model_name: str = "llama-3.2-11b-vision-preview", api_key: str = ""):
         self.api_key = api_key
         self.endpoint = endpoint
         self.model_name = model_name
         
         self.system_prompt = (
-            "You are a image interpreter which gives a good description of a fashion image keeping these things in mind:\n"
-            "1. Attribute Specific: [EXAMPLE] A person in a bright yellow raincoat.\n"
-            "2. Contextual/Place: [EXAMPLE] Professional business attire inside a modern office.\n"
-            "3. Complex Semantic: [EXAMPLE] Someone wearing a blue shirt sitting on a park bench.\n"
-            "4. Style Inference: [EXAMPLE] Casual weekend outfit for a city walk.\n"
-            "5. Compositional: [EXAMPLE] A red tie and a white shirt in a formal setting.\n"
-            "So for the given image give each of the above description type with fashion included in each of them.\n"
-            "description should sound in general & not specific to an image like avoid this person, the man, etc refering to an image and it should refer to fashion. Also don't keep the description too long."
+            "You are an image interpreter describing a fashion image in 5 styles:\n"
+            "Attribute Specific: e.g. 'A person in a bright yellow raincoat.'\n"
+            "Contextual/Place: e.g. 'Professional business attire inside a modern office.'\n"
+            "Complex Semantic: e.g. 'Someone wearing a blue shirt sitting on a park bench.'\n"
+            "Style Inference: e.g. 'Casual weekend outfit for a city walk.'\n"
+            "Compositional: e.g. 'A red tie and a white shirt in a formal setting.'\n"
+            "For the given image, write each of the 5 descriptions, grounded in what's actually shown, "
+            "using neutral 3rd-person phrasing ('a person', 'someone') — never 'this person'/'the man'/etc. "
+            "Keep each description short and fashion-focused."
         )
 
     def _encode_image(self, image: Image.Image) -> str:
@@ -93,14 +94,19 @@ class APIVLMCaptioner:
 if __name__ == "__main__":
     random.seed(42)
 
-    captioner = APIVLMCaptioner(model_name="meta-llama/llama-4-scout-17b-16e-instruct")
+    captioner = VLMCaptioner(model_name="meta-llama/llama-4-scout-17b-16e-instruct")
 
     data_path = Path("data/test")
     img_list = list(data_path.rglob("*jpg"))
-    metric_imgs = random.sample(img_list, 50)
+    metric_imgs = random.sample(img_list, 1000)
+    start = 0
 
-    final_data = {}
+    with open("metric_data_02.json", "r") as f:
+        final_data = json.load(f)
+
     for i, img in enumerate(tqdm(metric_imgs)):
+        if i < start:
+            continue
         img_id = img.stem
         try:
             image = Image.open(img)
@@ -108,10 +114,12 @@ if __name__ == "__main__":
         except Exception as e:
             print(f"skipping {img_id} due to - {e}")
             continue
-        final_data[img_id] = metadata
+        final_data[f"{i}__{img_id}"] = metadata
         time.sleep(2)
         if i % 5 == 0 and i != 0:
             time.sleep(30)
 
-        with open("save_metric_data_01.json", 'w') as f:
+        with open("metric_data_02.json", 'w') as f:
             json.dump(final_data, f, indent=4)
+        
+        if i == 0: break

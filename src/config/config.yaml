@@ -1,11 +1,16 @@
-db_path: data/vector_db_crop_fix_clip
+db_path: data/vector_DB/siglip
 data_path: data/test
 data_size: 
-embedding_model_name: hf-hub:Marqo/marqo-fashionCLIP
+global_embedding_model_name: hf-hub:Marqo/marqo-fashionSigLIP
+global_embedder_type: open_clip
+attribute_embedding_model_name: hf-hub:Marqo/marqo-fashionSigLIP
+attribute_embedder_type: open_clip
 detector_model_name: yolov8n.pt
-fix_image_ratio: true
+fix_image_ratio: false
 detector_conf_threshold: 0.5
-retrieval_type: fused
-ranking_type: rrf
+
+
+retrieval_type: attribute
+ranking_type: fr
 global_coeff: 0.5
 attribute_coeff: 0.5
