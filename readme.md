@@ -1,21 +1,40 @@
 # Fashion Search Engine Assessment
 A dual-stream information retrieval pipeline to handle natural language search queries (text-to-image) over fashion dataset (Fashionpedia).
-It tries to separate the global semantic context from the local attributes about fashion which results in a better result then normal CLIP applications using Marqo/marqo-fashionSigLIP (https://huggingface.co/Marqo/marqo-fashionSigLIP).
+It tries to separate the local fashion attributes from the global semantic context, which results in a better result then normal CLIP applications using Marqo/marqo-fashionSigLIP (https://huggingface.co/Marqo/marqo-fashionSigLIP).
+
+# Project Structure
+
+```
+src/
+├── config/
+│   ├── config.yaml           # Pipeline configuration (models, coefficients, paths)
+│   └── configs.py            # Config schema 
+├── models/
+│   ├── detector.py           # YOLO-based person crop detection
+│   └── embedding_model.py    # OpenCLIP / Transformers embedder classes
+├── utils/
+│   ├── evaluate.py           # Hit@k / MRR evaluation across retrieval methods
+│   └── metric_data.py        # Eval caption generation (VLM-based)
+├── build_index.py            # Indexing entry point
+├── search_engine.py          # Main search engine script
+└── vector_db.py               # ChromaDB store (global + attribute collections) & retrieval logics
+```
 
 # Usage
+To clone the repo & create the environment.<br>
 ````bash
 git clone https://github.com/YuvrajBalagoni13/FashionRetrieval.git
 cd FashionRetrieval
 conda env create -f environment.yaml
 ````
-This will get the repository & clone the required environment.<br>
-The **most important part of the repo** is the [config.yaml](src/config/config.yaml), as it contains all the parameters to change or use which building indexer & using search engine.
+The **most important part of the repo** is the [config.yaml](src/config/config.yaml), as it contains all the parameters needed for building indexer & using search engine.
 
 ## Config file
 ````bash
-db_path: data/vector_DB/hybrid_db                       # Path to save the chromadb             
+#Indexer properties
+db_path: data/vector_DB/FashionDB                       # Path to save the chromadb             
 data_path: data/test                                    # Path to the image dataset folder
-data_size:                                              # Dataset length to add in DB
+data_size: 1000                                         # Dataset length to add in DB
 global_embedding_model_name: hf-hub:Marqo/marqo-fashionSigLIP # Model for global embeds
 global_embedder_type: open_clip                         # Model usage type (open_clip or transformers)
 attribute_embedding_model_name: hf-hub:Marqo/marqo-fashionSigLIP # Model for attribute embeds
@@ -23,21 +42,22 @@ attribute_embedder_type: open_clip                      # Model usage type (open
 detector_model_name: yolov8n.pt                         # Detection model for cropping
 fix_image_ratio: false                                  # Fix extreme aspect ratio in cropped images
 detector_conf_threshold: 0.5                            # Detection confidence threshold
+
+# search engine properties
 retrieval_type: fused                                   # Retrieval type (global, attribute, fused)
 ranking_type: rrf                                       # Ranking type (rrf, fr)
 global_coeff: 0.5                                       # Weightage to global embeds while ranking
 attribute_coeff: 0.5                                    # Weightage to attribute embeds while ranking
 ````
 If we want to change any property of the entire workflow this is the place to change it.<br>
-Currently it doesn't have clear distinction between indexing property & search engine will add them later.<br>
-Once we add all the properties here we can run our scripts for tasks.
+Once we add all the properties here we can run our scripts for specific tasks.
 
 ## Build Indexer
-
+Whenever we say **global embeddings** it means embeddings generated using the entire image & **attribute embeddings** mean embeddings generated from cropped images.<br>
 ````bash
 python -m src.build_index
 ````
-This will go through our dataset folder (data_path in [config.yaml](src/config/config.yaml)) & extract image's global & attribute embeddings by getting full image embedding & cropped image embedding of main person in the image & store all of it in a vectorDB (used ChromaDB for simplicity) at db_path as mentioned in [config.yaml](src/config/config.yaml).<br>
+The above script will go through our dataset folder (data_path in [config.yaml](src/config/config.yaml)) & extract image's global & attribute embeddings & store all of it in a vectorDB (used ChromaDB for simplicity) at db_path as mentioned in [config.yaml](src/config/config.yaml).<br>
 
 ## Search Engine
 
@@ -51,15 +71,10 @@ There are total 3 ways to retrieve images - <br>
 1. **global** — only using the global embeddings
 2. **attribute** — only using the attribute embeddings
 3. **fused** — using both global & attribute embeddings. The fused type has 2 ranking methods:
-   1. **rrf (Reciprocal Rank Fusion)**:
-      $$
-      \text{RRF}(d) = \sum_{r \in R} \frac{C_r}{k + \text{rank}_r(d)}
-      $$
-   2. **fr (Fusion Retrieval)**:
-      $$
-      \text{score}(d) = \sum_{r \in R} C_r \cdot (1 - \text{distance}_r(d))
-      $$
-
+   1. **rrf (Reciprocal Rank Fusion)**:<br>
+      $\text{RRF}(d) = \sum_{r \in R} \frac{C_r}{k + \text{rank}_r(d)}$
+   2. **fr (Fusion Retrieval)**:<br>
+      $\text{score}(d) = \sum_{r \in R} C_r \cdot (1 - \text{dist}_r(d))$<br>
 The method that yielded the best results was fusion retrieval (fr).
 
 ## Evaluation
@@ -68,19 +83,30 @@ python -m src.utils.evaluate \
 --output save_results.json # path to save result json
 ````
 This will evaluate the system with all possible combinations of retrieval techniques against the eval data & return a result.json which will contain scores for all of them. <br>
-(eval data was created using [metric_data.py](src/utils/metric_data.py) where we get descriptions for an image by taking evaluation into account, using Groq API)<br>
-(PS: this eval set is not perfect as it is created to evaluate the instance level retrieval of samples which works for the attribute & compositional queries as they are more specific but fails for contextual / place & style queries as these offer a much wider possible space from the DB. Therefore will be avoiding them in the metrics comaprison. <br>
-A better approach for these queries would be to get a small dataset with semantic retrieval labels to get precision & recall scores for them instead of instance retrieval labels.) 
+(eval data was created using [metric_data.py](src/utils/metric_data.py) where we get descriptions for an image by taking evaluation into account, using VLMs)<br>
+(PS: this eval set is not perfect as it is created to evaluate the instance level retrieval of samples which works for the attribute & compositional queries as they are more specific but fails for contextual / place & style queries as these offer a much wider possible space from the DB & are more categorical. Therefore will be avoiding them in the metrics comparison. <br>
+A better approach for these queries would be to get a dataset with semantic retrieval labels to properly assess them instead of instance retrieval labels.) 
 
 # Chosen Approach
-A dual stream approach, where we get the global semantics and local attributes from the images by sending full image and cropped person image to the embedding model (Marqo/marqo-FashionSigLIP) which separates the fashion from the overall image & retrieve these samples using fusion retrieval where we do weighted sum of individual scores from global & attribute embeddings to get a ranking.
+A dual stream approach, where we get the global semantics and local attributes from the images by sending full image and cropped person image to the embedding model (Marqo/marqo-FashionSigLIP) which separates the fashion from the overall image & retrieve these samples using fusion retrieval where we do weighted sum of individual scores from global & attribute embeddings to get final ranking.<br>
 
+### Indexer
+![](imgs/indexer_02.png)
+### Search Engine
+![](imgs/search_engine_01.png)
 ## Different approaches explored
-1. Marqo-FashionCLIP
-2. Marqo-FashionCLIP with fixed cropping ratio
-3. Marqo-FashionSigLIP with fixed cropping ratio
-4. SigLIP (Global embeds) + FashionSigLIP (attribute embeds)
-5. Marqo-FashionSigLIP-2
+1. **Marqo-FashionSigLIP**<br>
+   Using this model for both global & attribute embedidngs.
+2. **Marqo-FashionCLIP**<br>
+   Using this model for both global & attribute embedidngs.
+3. **Marqo-FashionCLIP with fixed cropping ratio**<br>
+   Making the crops aspect ratio fixed. Actually improved the result at attribute level for FashionCLIP
+4. **Marqo-FashionSigLIP with fixed cropping ratio**<br>
+   Not much improvement identical results without this.
+5. **SigLIP (Global embeds) + FashionSigLIP (attribute embeds)**<br>
+   Uses SigLIP for global embeddings & FashionSigLIP for attribute embeddings.<br>
+   Gives better result than FashionCLIP & comparable results to FashionSigLIP but loads 2 models in memory which is not worth it considering it's performance.
+
 # Comparision (Eval Metrics)
 
 ## For fused retrieval approach
@@ -228,7 +254,13 @@ So conclusion is that, SigLIP models are aspect ratio invariant where as CLIP lo
 # Future Aspects / Work
 There are a lot of things that we can further do or test to improve the approach & performance & also make it more robust to variety of queries.
 1. Get the data annotated for contextual/Place & style queries for semantic retrieval. Currently the eval data only consists of instance retrieval which i think is not the best way to assess this type of queries as they are more categorical.
-2. We can extend the approach further by getting key words which describe the style, place, environment & fashion in general for the dataset & store them in the vector database along with the embeddings, & when we send a query we fetch/retrieve N number of samples from the DB & re-rank them based on the key word matching of these descriptions.<br>
+2. We can extend the approach further by getting key words which describe the style, place, environment, weather & fashion in general for the dataset & store them in the vector database along with the embeddings, & when we send a query we fetch/retrieve N number of samples from the DB & re-rank them based on the key word matching of these descriptions.<br>
    I wanted to try this, & for generating key descriptions we either send API calls to VLMs or we can run them locally, both of which were kind of limiting given the time frame & resources so I left this method for later future work.<br>
    This method can also be a bottleneck for scalability of the system as we scale it to like 1M samples in the database so we would need to send 1M API calls to model which is not a viable option, so locally running VLMs would be better option given we have decent resources to run them.
-3. 
+
+## Initial Approach
+![](imgs/indexer_01.png)
+
+![](imgs/search_engine_02.png)
+
+This was the initial idea, but due to time & resource constraint I reached till the current approach.

@@ -10,6 +10,9 @@ from tqdm import tqdm
 from typing import Dict
 
 class VLMCaptioner:
+    """
+    Used to generate metric data for a subset of dataset.
+    """
     def __init__(self, endpoint: str = "https://api.groq.com/openai/v1/chat/completions", model_name: str = "llama-3.2-11b-vision-preview", api_key: str = ""):
         self.api_key = api_key
         self.endpoint = endpoint
@@ -67,8 +70,8 @@ class VLMCaptioner:
         
         return self._parse_vlm_output(raw_text)
 
-    def _parse_vlm_output(self, raw_text: str) -> Dict[str, str]:
-        """Safely parses the string format into a structured dictionary."""
+    @staticmethod
+    def _parse_vlm_output(raw_text: str) -> Dict[str, str]:
         metadata = {
             "Attribute": "",
             "Contextual": "",

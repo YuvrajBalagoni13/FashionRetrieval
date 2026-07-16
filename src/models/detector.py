@@ -5,6 +5,11 @@ from typing import List
 from ultralytics import YOLO
 
 class Detector:
+    """
+    Extract crop of fashion attribute from the image using YOLO detection
+    This detects person & prefers the crop which is close to center & has large area.
+    Also keeps fixed crop aspect ration which is optional & useful for CLIP based models.
+    """
     def __init__(self, model_name: str = 'yolov8n.pt', confidence_threshold: float = 0.5) -> None:
         self.model = YOLO(model_name)
         self.confidence_threshold = confidence_threshold

@@ -5,12 +5,16 @@ import numpy as np
 from typing import List, Optional
 from transformers import AutoModel, AutoProcessor
 
+
+
 def get_embedder(embedder_type: str, model_name: str, device: Optional[str] = None):
     if embedder_type == 'open_clip':
         embedder = OpenClipEmbedder(model_name=model_name, device=device)
     else:
         embedder = TransformersEmbedder(model_name=model_name, device=device)
     return embedder    
+
+
 
 class OpenClipEmbedder:
     def __init__(self, model_name: str, device: Optional[str] = None) -> None:
@@ -38,6 +42,7 @@ class OpenClipEmbedder:
         return text_embeds.cpu().numpy().flatten()
 
 
+
 class TransformersEmbedder:
     def __init__(self, model_name: str =  "", device: Optional[str] = None) -> None:
         if device:
@@ -52,7 +57,6 @@ class TransformersEmbedder:
         self.model.eval()
 
     def encode_image(self, image: Image.Image) -> np.ndarray:
-        image = image.convert("RGB")
         inputs = self.processor(images=image, return_tensors="pt").to(self.device)
         with torch.no_grad():
             outputs = self.model.get_image_features(**inputs)
