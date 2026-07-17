@@ -2,6 +2,43 @@
 A dual-stream information retrieval pipeline to handle natural language search queries (text-to-image) over fashion dataset (Fashionpedia).
 It tries to separate the local fashion attributes from the global semantic context, which results in a better result then normal CLIP applications using Marqo/marqo-fashionSigLIP (https://huggingface.co/Marqo/marqo-fashionSigLIP).
 
+# Results
+
+|Attribute Queries|
+|---|
+|"a person wearing a v-neck t-shirt and denim shorts."|
+|![](imgs/results/attribute_01.png)|
+|“A woman wearing a wedding gown.”|
+|![](imgs/results/attribute_02.png)|
+
+|Contextual / Place Queries|
+|---|
+|“Outdoor attire in a natural setting.”|
+|![](imgs/results/contextual_02.png)|
+|"elegant evening wear on a fashion runway."|
+|![](imgs/results/contextual_01.png)|
+
+|Semantic Queries|
+|---|
+|"a woman dressed in layers, including a coat and scarf, walking on a city sidewalk."|
+|![](imgs/results/semantic_01.png)|
+|"a person sitting on a couch wearing a casual outfit."|
+|![](imgs/results/semantic_02.png)|
+
+|Style Queries|
+|---|
+|"a relaxed summer outfit for a casual outdoor setting."|
+|![](imgs/results/style_01.png)|
+|"a glamorous and sophisticated look suitable for a high-end fashion event or red-carpet appearance."|
+|![](imgs/results/style_02.png)|
+
+|Compositional Queries|
+|---|
+|"a combination of a white shirt, blue jeans, and a floral jacket."|
+|![](imgs/results/compositional_01.png)|
+|"a striking red dress paired with black accents and shoes."|
+|![](imgs/results/compositional_02.png)|
+
 # Project Structure
 
 ```

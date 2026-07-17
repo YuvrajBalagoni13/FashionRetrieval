@@ -1,4 +1,4 @@
-db_path: data/vector_DB/siglip
+db_path: data/vector_DB/vector_db_siglip
 data_path: data/test
 data_size: 
 global_embedding_model_name: hf-hub:Marqo/marqo-fashionSigLIP
@@ -10,7 +10,7 @@ fix_image_ratio: false
 detector_conf_threshold: 0.5
 
 
-retrieval_type: attribute
+retrieval_type: fused
 ranking_type: fr
 global_coeff: 0.5
 attribute_coeff: 0.5
